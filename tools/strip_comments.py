@@ -676,6 +676,9 @@ def main():
     strip_strings = '--strings' in args
     keep_shebang = '--no-shebang' not in args
     args = [a for a in args if not a.startswith('--')]
+    if len(args) != 1 or not os.path.exists(args[0]):
+        print('请指定一个存在的文件或目录。', file=sys.stderr)
+        sys.exit(1)
     target = args[0]
 
     total = 0
@@ -691,10 +694,19 @@ def main():
         if kind == 'changed':
             n_changed += 1
         if kind != 'same':
-            print('%-6s %-4s %s' % (kind, hits, path))
+            print('文件 #%d | %s | 命中 %d' % (n_files, kind, hits))
     print('文件数:', n_files, '| 修改:', n_changed, '| 注释残留/命中:', total)
     sys.exit(0 if check_only and total == 0 else 0)
 
 
 if __name__ == '__main__':
-    main()
+    # Python 默认警告和异常回溯可能带有绝对路径或输入片段。
+    import warnings
+    warnings.showwarning = lambda msg, category, *args, **kwargs: print(
+        '警告：' + category.__name__, file=sys.stderr)
+    try:
+        main()
+    except KeyboardInterrupt:
+        sys.exit('操作已取消。')
+    except Exception as exc:
+        sys.exit('处理失败（' + type(exc).__name__ + '），请检查文件格式、路径和读写权限。')

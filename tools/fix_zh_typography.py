@@ -208,11 +208,7 @@ def process_docx(path, out=None):
                 t_el.text = seg_text
                 new_r.append(t_el)
                 if east:
-                    nf = new_r.find(qn('w:rPr')).find(qn('w:rFonts'))
-                    if nf is None:
-                        nf = OxmlElement('w:rFonts')
-                        new_r.find(qn('w:rPr')).append(nf)
-                    nf.set(qn('w:hint'), 'eastAsia')
+                    set_hint_east(new_r)
                 if prev is None:
                     r._r.addprevious(new_r)
                 else:
@@ -221,8 +217,11 @@ def process_docx(path, out=None):
             r._r.getparent().remove(r._r)
             run_fixed += 1
 
+    # 只清除核心属性，不改正文署名、批注或修订。
+    doc.core_properties.author = ''
+    doc.core_properties.last_modified_by = ''
     doc.save(out)
-    print('docx 处理完成:', out)
+    print('DOCX 处理完成，已清除作者和最后修改者。')
     print('  删除中文与英文数字之间的空格:', space_removed, '个')
     print('  拆开并标注中文字体的 run:', run_fixed, '个')
 
@@ -234,10 +233,10 @@ def process_txt(path, out=None):
     fixed, n = fix_all_spaces(text)
     with open(out, 'w', encoding='utf-8') as f:
         f.write(fixed)
-    print('txt 处理完成:', out, '（删除空格', n, '个）')
+    print('TXT 处理完成', '（删除空格', n, '个）')
 
 
-if __name__ == '__main__':
+def main():
     if len(sys.argv) < 2:
         print('用法: python fix_zh_typography.py <文件.docx|文件.txt> [输出路径]')
         sys.exit(1)
@@ -247,3 +246,16 @@ if __name__ == '__main__':
         process_docx(src, out)
     else:
         process_txt(src, out)
+
+
+if __name__ == '__main__':
+    # Python 默认警告和异常回溯可能带有绝对路径或输入片段。
+    import warnings
+    warnings.showwarning = lambda msg, category, *args, **kwargs: print(
+        '警告：' + category.__name__, file=sys.stderr)
+    try:
+        main()
+    except KeyboardInterrupt:
+        sys.exit('操作已取消。')
+    except Exception as exc:
+        sys.exit('处理失败（' + type(exc).__name__ + '），请检查文件格式、路径和读写权限。')
